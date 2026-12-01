@@ -1478,6 +1478,7 @@
   });
 
   function openQuickView(id){
+    if(window.__qvId !== id) track('product_view', id);
     window.__qvId = id;
     const p = products.find(p => p.id === id);
     if(!p) return;
@@ -1508,7 +1509,19 @@
     document.getElementById('quickview-overlay').classList.remove('open');
   }
 
+  // ---------- Statistiques de visite (anonymes) ----------
+  const VISITOR = (() => { try{ let v = localStorage.getItem('bb-visitor'); if(!v){ v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('bb-visitor', v); } return v; }catch(e){ return 'anon'; } })();
+  function track(event, product_id){
+    try{
+      const utm = new URLSearchParams(location.search).get('utm_source') || '';
+      const body = JSON.stringify({ event, visitor: VISITOR, path: location.pathname + location.hash, ref: document.referrer, utm, product_id });
+      fetch(`${API_BASE}/api/stats/track`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    }catch(e){}
+  }
+  track('pageview');
+
   function addToCart(productId){
+    track('add_to_cart', productId);
     cart[productId] = (cart[productId] || 0) + 1;
     const pill = document.getElementById('cart-toggle'); pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
     renderCart();
@@ -1627,6 +1640,7 @@
         }),
       });
       const data = await res.json();
+      if(res.ok) track('checkout');
 
       if(!res.ok){
         formError.textContent = data.error || "Une erreur s'est produite, réessaie.";

@@ -70,6 +70,7 @@ app.use('/api/products', (req, res, next) => { res.set('Cache-Control', 'no-stor
 app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/live-status', liveStatusRouter);
+app.use('/api/stats', require('./routes/stats'));
 app.use('/api/site-settings', require('./routes/site-settings'));
 app.use((req, res) => res.status(404).json({ error: 'Route introuvable' }));
 

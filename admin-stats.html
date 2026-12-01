@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Statistiques — Blingbling Admin</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#1d1730; --muted:#6b6480; --bg:#F7F4FC; --card:#fff; --line:#E4DDF7; --accent:#6B4EE6; --accent-2:#B9A8F0; --red:#E11D2E; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Inter',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh;}
+  header{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:16px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5;}
+  .logo{font-family:'Playfair Display',serif; font-style:italic; font-size:24px;}
+  .logo small{font-family:'Inter'; font-style:normal; font-size:12px; color:var(--muted); margin-left:8px;}
+  nav{display:flex; gap:8px; flex-wrap:wrap;}
+  nav a, nav button, select{font:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); text-decoration:none; cursor:pointer;}
+  main{max-width:1100px; margin:0 auto; padding:20px;}
+  .row{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px;}
+  h1{font-size:22px;} h2{font-size:15px; margin-bottom:12px;}
+  .kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px;}
+  .kpi{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;}
+  .kpi .l{font-size:12px; color:var(--muted);} .kpi .v{font-size:26px; font-weight:700; margin-top:4px;} .kpi .s{font-size:12px; color:var(--muted); margin-top:2px;}
+  .kpi.live .v{color:var(--red);} .kpi.live .v::before{content:"● "; font-size:14px; vertical-align:middle; animation:p 1.4s infinite;}
+  @keyframes p{50%{opacity:.3}}
+  .grid{display:grid; grid-template-columns:2fr 1fr; gap:12px; margin-bottom:12px;}
+  @media (max-width:800px){ .grid{grid-template-columns:1fr;} }
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px;}
+  .chart{display:flex; align-items:flex-end; gap:3px; height:180px; padding-top:10px;}
+  .bar{flex:1; background:var(--accent-2); border-radius:4px 4px 0 0; position:relative; min-height:2px;}
+  .bar:hover{background:var(--accent);} .bar:hover::after{content:attr(data-t); position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; font-size:11px; padding:4px 6px; border-radius:6px; white-space:nowrap; margin-bottom:4px; z-index:2;}
+  .axis{display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px;}
+  .list .it{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid #f1edfa; font-size:14px;}
+  .list .it:last-child{border:none;}
+  .list .name{flex:1;} .list .n{font-weight:700;}
+  .meter{height:6px; background:#EEE9FB; border-radius:99px; overflow:hidden; margin-top:4px;} .meter i{display:block; height:100%; background:var(--accent);}
+  .prod img{width:38px; height:48px; object-fit:cover; border-radius:6px; background:#f4f2fa;}
+  .funnel .it .name{display:flex; justify-content:space-between;}
+  .empty{color:var(--muted); font-size:13px;}
+  .login{max-width:360px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px;}
+  .login input{width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; font:inherit; margin:12px 0;}
+  .login button{width:100%; padding:12px; border:none; border-radius:10px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer;}
+  .err{color:var(--red); font-size:13px; min-height:18px;}
+  .note{font-size:12px; color:var(--muted); margin-top:16px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">blingbling<small>Statistiques</small></div>
+  <nav>
+    <a href="admin-produits.html">Produits</a>
+    <a href="admin-commandes.html">Commandes</a>
+    <button id="logout" type="button">Déconnexion</button>
+  </nav>
+</header>
+
+<div class="login" id="login" style="display:none">
+  <h1>Accès admin</h1>
+  <input type="password" id="key" placeholder="Clé admin" autocomplete="current-password">
+  <div class="err" id="err"></div>
+  <button id="go" type="button">Entrer</button>
+</div>
+
+<main id="app" style="display:none">
+  <div class="row">
+    <h1>Visiteurs du site</h1>
+    <select id="days">
+      <option value="1">Aujourd'hui</option>
+      <option value="7" selected>7 derniers jours</option>
+      <option value="30">30 derniers jours</option>
+      <option value="90">90 derniers jours</option>
+    </select>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <div class="card"><h2>Visiteurs par jour</h2><div class="chart" id="chart"></div><div class="axis" id="axis"></div></div>
+    <div class="card list funnel"><h2>Du visiteur à la commande</h2><div id="funnel"></div></div>
+  </div>
+  <div class="grid">
+    <div class="card list prod"><h2>Articles les plus regardés</h2><div id="products"></div></div>
+    <div>
+      <div class="card list" style="margin-bottom:12px"><h2>D'où viennent les visiteurs</h2><div id="sources"></div></div>
+      <div class="card list"><h2>Appareils</h2><div id="devices"></div></div>
+    </div>
+  </div>
+  <p class="note">Statistiques anonymes : aucune adresse IP ni donnée personnelle n'est enregistrée. Mise à jour automatique toutes les 30 s.</p>
+</main>
+
+<script>
+  const API_BASE = 'https://blingbling-b7cg.onrender.com';
+  let adminKey = localStorage.getItem('bb_admin_key') || '';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmt = n => Number(n || 0).toLocaleString('fr-FR');
+  const dt = m => (Number(m || 0) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 }) + ' DT';
+  const light = u => (u || '').includes('/upload/') ? u.replace('/upload/', '/upload/w_120,c_limit,f_auto,q_auto/') : u;
+
+  function showLogin(msg){ $('app').style.display = 'none'; $('login').style.display = 'block'; $('err').textContent = msg || ''; }
+  async function load(){
+    try{
+      const res = await fetch(`${API_BASE}/api/stats/summary?days=${$('days').value}`, { headers: { Authorization: `Bearer ${adminKey}` }, cache: 'no-store' });
+      if(res.status === 401 || res.status === 429){ showLogin(res.status === 429 ? 'Trop de tentatives, réessaie plus tard.' : 'Clé incorrecte.'); return false; }
+      const d = await res.json();
+      if(!res.ok) throw new Error(d.error || res.status);
+      $('login').style.display = 'none'; $('app').style.display = 'block';
+      render(d); return true;
+    }catch(e){ $('kpis').innerHTML = `<div class="empty">Impossible de charger les statistiques (${esc(e.message)}).</div>`; return false; }
+  }
+
+  function list(el, rows, label, val){
+    const max = Math.max(1, ...rows.map(r => Number(r[val]) || 0));
+    $(el).innerHTML = rows.length ? rows.map(r => `<div class="it"><div class="name">${esc(r[label] || '—')}<div class="meter"><i style="width:${(Number(r[val]) / max * 100).toFixed(0)}%"></i></div></div><span class="n">${fmt(r[val])}</span></div>`).join('') : '<div class="empty">Pas encore de données.</div>';
+  }
+
+  function render(d){
+    const t = d.totals || {};
+    const visitors = Number(t.visitors) || 0, orders = Number(d.orders?.n) || 0;
+    $('kpis').innerHTML = [
+      ['live', 'En ce moment', d.online, 'visiteurs (5 dernières min)'],
+      ['', "Aujourd'hui", d.today?.visitors, `${fmt(d.today?.pageviews)} pages vues`],
+      ['', 'Visiteurs', visitors, `${fmt(t.pageviews)} pages vues`],
+      ['', 'Articles ouverts', t.product_views, `${fmt(t.add_to_cart)} ajouts au panier`],
+      ['', 'Commandes', orders, dt(d.orders?.revenue)],
+      ['', 'Conversion', visitors ? (orders / visitors * 100).toFixed(1).replace('.', ',') + ' %' : '—', 'commandes / visiteurs'],
+    ].map(([c, l, v, s]) => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${typeof v === 'string' ? v : fmt(v)}</div><div class="s">${s}</div></div>`).join('');
+
+    // graphique jour par jour (jours sans visite inclus)
+    const map = Object.fromEntries((d.perDay || []).map(r => [r.day, r]));
+    const n = Math.min(d.days, 90), daysArr = [];
+    for(let i = n - 1; i >= 0; i--){ const x = new Date(Date.now() - i * 864e5); daysArr.push(x.toISOString().slice(0, 10)); }
+    const max = Math.max(1, ...daysArr.map(k => Number(map[k]?.visitors) || 0));
+    $('chart').innerHTML = daysArr.map(k => { const v = Number(map[k]?.visitors) || 0; const lab = new Date(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); return `<div class="bar" style="height:${(v / max * 100).toFixed(1)}%" data-t="${lab} : ${v} visiteur${v > 1 ? 's' : ''}"></div>`; }).join('');
+    const f = s => new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    $('axis').innerHTML = `<span>${f(daysArr[0])}</span><span>${f(daysArr[daysArr.length - 1])}</span>`;
+
+    const steps = [['Visiteurs', visitors], ['Articles ouverts', t.product_views], ['Ajouts au panier', t.add_to_cart], ['Commandes passées', orders]];
+    const top = Math.max(1, visitors);
+    $('funnel').innerHTML = steps.map(([l, v]) => `<div class="it"><div class="name"><span>${l}</span><span class="n">${fmt(v)}</span></div></div><div class="meter" style="margin:-4px 0 6px"><i style="width:${Math.min(100, (Number(v) || 0) / top * 100).toFixed(0)}%"></i></div>`).join('');
+
+    $('products').innerHTML = (d.topProducts || []).length ? d.topProducts.map(p => `<div class="it"><img src="${esc(light(p.image_url))}" alt=""><div class="name">${esc(p.name || 'Article supprimé')}<div style="font-size:12px;color:var(--muted)">${fmt(p.carts)} ajout${p.carts > 1 ? 's' : ''} au panier</div></div><span class="n">${fmt(p.views)} vues</span></div>`).join('') : '<div class="empty">Pas encore de données.</div>';
+    list('sources', d.sources || [], 'source', 'visitors');
+    list('devices', d.devices || [], 'device', 'visitors');
+  }
+
+  $('go').addEventListener('click', async () => { adminKey = $('key').value.trim(); if(await load()) localStorage.setItem('bb_admin_key', adminKey); });
+  $('key').addEventListener('keydown', e => { if(e.key === 'Enter') $('go').click(); });
+  $('logout').addEventListener('click', () => { localStorage.removeItem('bb_admin_key'); adminKey = ''; showLogin(); });
+  $('days').addEventListener('change', load);
+  setInterval(() => { if($('app').style.display !== 'none' && !document.hidden) load(); }, 30000);
+  if(adminKey) load(); else showLogin();
+</script>
+</body>
+</html>

@@ -63,6 +63,15 @@ async function initDb() {
   try { await client.execute(`ALTER TABLE products ADD COLUMN cutout_url TEXT`); } catch (err) { /* déjà là */ }
   try { await client.execute(`ALTER TABLE products ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0`); } catch (err) { /* déjà là */ }
   try { await client.execute(`ALTER TABLE products ADD COLUMN extra_images TEXT`); } catch (err) { /* déjà là */ }
+  // Statistiques de visite (anonymes : pas d'adresse IP ni de donnée personnelle)
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS visits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      visitor TEXT, event TEXT NOT NULL, path TEXT, source TEXT, device TEXT, product_id INTEGER
+    )
+  `);
+  await client.execute(`CREATE INDEX IF NOT EXISTS idx_visits_date ON visits(created_at)`);
   try { await client.execute(`ALTER TABLE site_status ADD COLUMN auto_live INTEGER NOT NULL DEFAULT 0`); } catch (err) { /* déjà là */ }
   try { await client.execute(`ALTER TABLE site_status ADD COLUMN live_account TEXT`); } catch (err) { /* déjà là */ }
 // Ajoute la colonne hero_image_url si elle n'existe pas encore
