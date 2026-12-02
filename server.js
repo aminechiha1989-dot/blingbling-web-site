@@ -76,8 +76,25 @@ app.use((req, res) => res.status(404).json({ error: 'Route introuvable' }));
 
 const PORT = process.env.PORT || 4000;
 
+// Articles vendus : date de vente notée quand le stock tombe à 0,
+// suppression automatique 15 jours après cette date.
+const SOLD_RETENTION_DAYS = 15;
+async function purgeSoldProducts() {
+  try {
+    const { client } = require('./db');
+    await client.execute(`UPDATE products SET sold_at = CURRENT_TIMESTAMP WHERE stock <= 0 AND sold_at IS NULL`);
+    await client.execute(`UPDATE products SET sold_at = NULL WHERE stock > 0 AND sold_at IS NOT NULL`);
+    const old = await client.execute({ sql: `SELECT id FROM products WHERE stock <= 0 AND sold_at IS NOT NULL AND sold_at <= datetime('now', ?)`, args: [`-${SOLD_RETENTION_DAYS} days`] });
+    for (const row of old.rows) {
+      try { await client.execute({ sql: 'DELETE FROM products WHERE id = ?', args: [row.id] }); console.log('Article vendu supprimé (15 j) :', row.id); }
+      catch (e) { console.error('Suppression impossible', row.id, e.message); }
+    }
+  } catch (err) { console.error('Purge des articles vendus :', err.message); }
+}
+
 initDb()
   .then(() => {
+    purgeSoldProducts(); setInterval(purgeSoldProducts, 60 * 60 * 1000);
     app.listen(PORT, () => console.log(`Backend boutique lancé sur http://localhost:${PORT}`));
   })
   .catch((err) => {

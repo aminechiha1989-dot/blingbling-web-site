@@ -63,6 +63,7 @@ async function initDb() {
   try { await client.execute(`ALTER TABLE products ADD COLUMN cutout_url TEXT`); } catch (err) { /* déjà là */ }
   try { await client.execute(`ALTER TABLE products ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0`); } catch (err) { /* déjà là */ }
   try { await client.execute(`ALTER TABLE products ADD COLUMN extra_images TEXT`); } catch (err) { /* déjà là */ }
+  try { await client.execute(`ALTER TABLE products ADD COLUMN sold_at TEXT`); } catch (err) { /* déjà là */ }
   // Statistiques de visite (anonymes : pas d'adresse IP ni de donnée personnelle)
   await client.execute(`
     CREATE TABLE IF NOT EXISTS visits (
