@@ -800,15 +800,30 @@
   }
   // ---------- Détourage automatique (dans le navigateur, gratuit) ----------
   let cutting = false;
+  // Modèle chargé une seule fois, version figée (cache navigateur), plus léger (fp16), GPU si dispo
+  const BG_CFG = { model: 'isnet_fp16', device: (navigator.gpu ? 'gpu' : 'cpu'), output: { format: 'image/png' } };
+  let bgLib = null;
+  function loadBgLib(){ return bgLib ||= import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm'); }
+  // Préchargement du modèle dès l'ouverture de l'admin, en arrière-plan
+  (window.requestIdleCallback || setTimeout)(() => loadBgLib().then(m => m.preload && m.preload(BG_CFG)).catch(()=>{}), 1500);
+  async function shrink(file, max = 1024){
+    const bmp = await createImageBitmap(file); const sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if(sc === 1) return file;
+    const c = new OffscreenCanvas(Math.round(bmp.width*sc), Math.round(bmp.height*sc)); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+  }
   async function makeCutout(file){
     const statusEl = document.getElementById('p-image-upload-status');
     const submitBtn = document.getElementById('submit-btn');
     document.getElementById('p-cutout').value = '';
     cutting = true; submitBtn.disabled = true;
-    statusEl.className = ''; statusEl.textContent = 'Photo prête ✓ — détourage en cours… (la 1re fois peut prendre ~30 s)';
+    statusEl.className = ''; statusEl.textContent = 'Photo prête ✓ — détourage en cours… (quelques secondes)';
     try{
-      const { removeBackground } = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1/+esm');
-      const maskBlob = await removeBackground(file, { output: { format: 'image/png' } });
+      const { removeBackground } = await loadBgLib();
+      const small = await shrink(file);
+      let maskBlob;
+      try { maskBlob = await removeBackground(small, BG_CFG); }
+      catch(e){ maskBlob = await removeBackground(small, { ...BG_CFG, device: 'cpu' }); }
       const [orig, cut] = await Promise.all([createImageBitmap(file), createImageBitmap(maskBlob)]);
       let W = orig.width, H = orig.height; const sc = Math.min(1, 1200 / Math.max(W, H)); W = Math.round(W*sc); H = Math.round(H*sc);
       const c1 = new OffscreenCanvas(W, H), x1 = c1.getContext('2d'); x1.drawImage(orig, 0, 0, W, H);
