@@ -805,7 +805,7 @@
   let bgLib = null;
   function loadBgLib(){ return bgLib ||= import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm'); }
   // Préchargement du modèle dès l'ouverture de l'admin, en arrière-plan
-  (window.requestIdleCallback || setTimeout)(() => loadBgLib().then(m => m.preload && m.preload(BG_CFG)).catch(()=>{}), 1500);
+  setTimeout(() => { try { loadBgLib().then(m => m.preload && m.preload(BG_CFG)).catch(()=>{}); } catch(e){} }, 1500);
   async function shrink(file, max = 1024){
     const bmp = await createImageBitmap(file); const sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
     if(sc === 1) return file;
