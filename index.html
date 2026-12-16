@@ -1215,8 +1215,12 @@
     grid.querySelectorAll('.see-all').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter, b.dataset.sub || '')));
   }
   const soldLast = (arr) => [...arr].sort((a, b) => (a.stock <= 0) - (b.stock <= 0));
+  // disponibles d'abord (les plus récents en premier), puis les vendus (les plus récents en premier)
+  const byNew = (a, b) => (a.stock <= 0) - (b.stock <= 0) || new Date(b.created_at) - new Date(a.created_at) || b.id - a.id;
+  const ord = (arr) => [...arr].sort(byNew);
   function group(title, items, max, filter, sub){
     if(!items.length) return '';
+    if(!items.__keep) items = ord(items);
     const more = max && items.length > max ? `<button type="button" class="see-all" data-filter="${filter}" data-sub="${sub||''}">Voir tout (${items.length}) →</button>` : '';
     return `<div class="group"><div class="group-head"><h3>${title}</h3>${more}</div><div class="products">${(max ? items.slice(0, max) : items).map(cardHtml).join('')}</div></div>`;
   }
@@ -1229,19 +1233,19 @@
       const list = products.filter(p => (p.name + ' ' + (p.description||'') + ' ' + (p.category||'')).toLowerCase().includes(term));
       titleEl.innerHTML = `Résultats pour « ${searchTerm} » <button type="button" class="back-home" id="back-home">← Accueil</button>`;
       subEl.textContent = `${list.length} pièce${list.length !== 1 ? 's' : ''}.`;
-      html = list.length ? `<div class="products">${list.map(cardHtml).join('')}</div>` : '<p class="empty">Aucun résultat.</p>';
+      html = list.length ? `<div class="products">${(activeCategory === 'Promo' && !term ? list : ord(list)).map(cardHtml).join('')}</div>` : '<p class="empty">Aucun résultat.</p>';
     } else if(activeCategory === 'Promo'){
       const list = soldLast(products.filter(p => discountOf(p) > 0)).sort((a, b) => (a.stock <= 0) - (b.stock <= 0) || discountOf(b) - discountOf(a));
       titleEl.innerHTML = `Promo <button type="button" class="back-home" id="back-home">← Accueil</button>`;
       subEl.textContent = `${list.length} pièce${list.length !== 1 ? 's' : ''} en promo.`;
-      html = list.length ? `<div class="products">${list.map(cardHtml).join('')}</div>` : '<p class="empty">Aucune promo pour l’instant. Reviens bientôt !</p>';
+      html = list.length ? `<div class="products">${(activeCategory === 'Promo' && !term ? list : ord(list)).map(cardHtml).join('')}</div>` : '<p class="empty">Aucune promo pour l’instant. Reviens bientôt !</p>';
     } else if(activeCategory){
       const inCat = products.filter(p => parseCat(p.category).main === activeCategory && !discountOf(p)); // les promos vont dans « Promo »
       titleEl.innerHTML = `${activeSub ? activeCategory + ' · ' + activeSub : activeCategory} <button type="button" class="back-home" id="back-home">← Accueil</button>`;
       if(activeSub){
         const list = inCat.filter(p => parseCat(p.category).sub === activeSub);
         subEl.textContent = `${list.length} pièce${list.length !== 1 ? 's' : ''} disponible${list.length !== 1 ? 's' : ''}.`;
-        html = list.length ? `<div class="products">${list.map(cardHtml).join('')}</div>` : '<p class="empty">Aucune pièce ici pour l’instant. Reviens après le prochain live !</p>';
+        html = list.length ? `<div class="products">${(activeCategory === 'Promo' && !term ? list : ord(list)).map(cardHtml).join('')}</div>` : '<p class="empty">Aucune pièce ici pour l’instant. Reviens après le prochain live !</p>';
       } else {
         subEl.textContent = `${inCat.length} pièce${inCat.length !== 1 ? 's' : ''} disponible${inCat.length !== 1 ? 's' : ''}.`;
         (CAT_TREE[activeCategory] || []).forEach(sub => { html += group(sub, inCat.filter(p => parseCat(p.category).sub === sub), 4, activeCategory, sub); });
@@ -1253,9 +1257,9 @@
       subEl.textContent = "Pièces uniques, prix fixes. Quand c'est parti, c'est parti.";
       const regular = products.filter(p => !discountOf(p));      // hors promo
       const promos = soldLast(products.filter(p => discountOf(p) > 0)).sort((a, b) => (a.stock <= 0) - (b.stock <= 0) || discountOf(b) - discountOf(a));
-      const newest = [...regular].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 4);
+      const newest = ord(regular).slice(0, 4);
       html += group('Nouveautés', newest, 0);
-      html += group('Promo', promos, 4, 'Promo', '');
+      promos.__keep = true; html += group('Promo', promos, 4, 'Promo', '');
       CAT_ORDER.forEach(cat => { html += group(cat, regular.filter(p => parseCat(p.category).main === cat), 4, cat, ''); });
       html += group('Autres pièces', regular.filter(p => !CAT_ORDER.includes(parseCat(p.category).main)), 0);
       if(!html) html = '<p class="empty">Les pièces arrivent bientôt.</p>';
